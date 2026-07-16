@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+</head>
+<body>
+<div class="container mt-4">
+    <div id="board" class="row">
+        <!-- Твои колонки с карточками -->
+    </div>
+</div>
+<script>
+    async function loadBoard() {
+        const res = await fetch('/api/boards/1/columns', { headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` } });
+        const columns = await res.json();
+        // Рендерим колонки...
+        columns.forEach(col => {
+            const colDiv = document.createElement('div');
+            colDiv.className = 'col-3 bg-light p-3 m-2';
+            colDiv.dataset.columnId = col.id;
+            colDiv.innerHTML = `<h5>${col.title}</h5><div class="card-list">${col.cards.map(c => `<div class="card mb-1" data-card-id="${c.id}">${c.title}</div>`).join('')}</div>`;
+            document.getElementById('board').appendChild(colDiv);
+
+            // Подключаем Sortable
+            new Sortable(colDiv.querySelector('.card-list'), {
+                group: 'cards',
+                animation: 150,
+                onEnd: function(evt) {
+                    const cardId = evt.item.dataset.cardId;
+                    const newColumnId = evt.to.closest('.col-3').dataset.columnId;
+                    const newOrder = evt.newIndex;
+                    // Вызываем API перемещения (не забываем передать текущую версию карточки!)
+                    fetch(`/api/cards/${cardId}/move`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+                        body: JSON.stringify({ new_column_id: newColumnId, new_order: newOrder, version: 1 }) // version нужно хранить в data-атрибуте карточки
+                    });
+                }
+            });
+        });
+    }
+    loadBoard();
+</script>
+</body>
+</html>
